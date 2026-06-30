@@ -61,14 +61,20 @@ def setup_agent_engine_telemetry() -> None:
     provider creation, so this must run before get_fast_api_app to set the tags.
     No-op unless GOOGLE_CLOUD_AGENT_ENGINE_ENABLE_TELEMETRY is set.
     """
+    if os.getenv("INTEGRATION_TEST") == "TRUE":
+        return
+
     if os.environ.get("GOOGLE_CLOUD_AGENT_ENGINE_ENABLE_TELEMETRY", "").lower() not in (
         "true",
         "1",
     ):
         return
 
-    import google.auth
-    from vertexai.agent_engines.templates.adk import _default_instrumentor_builder
+    try:
+        import google.auth
+        from vertexai.agent_engines.templates.adk import _default_instrumentor_builder
 
-    _, project_id = google.auth.default()
-    _default_instrumentor_builder(project_id, enable_tracing=True, enable_logging=True)
+        _, project_id = google.auth.default()
+        _default_instrumentor_builder(project_id, enable_tracing=True, enable_logging=True)
+    except Exception as e:
+        logging.warning(f"Failed to set up Agent Engine telemetry: {e}")

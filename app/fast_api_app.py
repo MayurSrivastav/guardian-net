@@ -39,9 +39,21 @@ load_dotenv()
 setup_telemetry()
 # Must run before get_fast_api_app to set the tracer provider resource.
 setup_agent_engine_telemetry()
-_, project_id = google.auth.default()
-logging_client = google_cloud_logging.Client()
-logger = logging_client.logger(__name__)
+try:
+    if os.getenv("INTEGRATION_TEST") == "TRUE":
+        raise google.auth.exceptions.DefaultCredentialsError("Skipping Google Cloud credentials in integration test mode.")
+    _, project_id = google.auth.default()
+    logging_client = google_cloud_logging.Client()
+    logger = logging_client.logger(__name__)
+except Exception:
+    import logging
+    class FallbackLogger:
+        def __init__(self):
+            self._logger = logging.getLogger("guardian-net-fastapi")
+        def log_struct(self, data, severity="INFO"):
+            self._logger.info(f"[{severity}] {data}")
+    logger = FallbackLogger()
+
 allow_origins = (
     os.getenv("ALLOW_ORIGINS", "").split(",") if os.getenv("ALLOW_ORIGINS") else None
 )
